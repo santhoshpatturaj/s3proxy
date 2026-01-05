@@ -447,7 +447,28 @@ public final class Main {
             };
             builder = builder.credentialsSupplier(credentialsSupplier);
         } else {
-            builder = builder.credentials(identity, credential);
+            // Check if session token is provided for temporary credentials
+            String sessionToken = properties.getProperty("jclouds.session-token");
+            if (sessionToken != null && !sessionToken.isEmpty() && provider.equals("aws-s3")) {
+                // Create final copies for use in inner class
+                final String finalIdentity = identity;
+                final String finalCredential = credential;
+                final String finalSessionToken = sessionToken;
+                @SuppressModernizer
+                Supplier<Credentials> credentialsSupplier = new Supplier<Credentials>() {
+                    @Override
+                    public Credentials get() {
+                        return SessionCredentials.builder()
+                                .accessKeyId(finalIdentity)
+                                .secretAccessKey(finalCredential)
+                                .sessionToken(finalSessionToken)
+                                .build();
+                    }
+                };
+                builder = builder.credentialsSupplier(credentialsSupplier);
+            } else {
+                builder = builder.credentials(identity, credential);
+            }
         }
 
         BlobStoreContext context = builder.build(BlobStoreContext.class);

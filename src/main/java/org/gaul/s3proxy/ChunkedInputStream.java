@@ -79,9 +79,14 @@ final class ChunkedInputStream extends FilterInputStream {
                 var actualHash = switch (checksumParts[0]) {
                 case "x-amz-checksum-crc32", "x-amz-checksum-crc32c" -> ByteBuffer.allocate(4).putInt(hasher.hash().asInt()).array(); // Use big-endian to match AWS
                 case "x-amz-checksum-sha1", "x-amz-checksum-sha256" -> hasher.hash().asBytes();
+                case "x-amz-checksum-crc64nvme" -> {
+                    // Guava doesn't support CRC64NVME, so we can't verify it
+                    // Skip verification for this checksum type
+                    yield null;
+                }
                 default -> throw new IllegalArgumentException("Unknown value: " + checksumParts[0]);
                 };
-                if (!expectedHash.equals(Base64.getEncoder().encodeToString(actualHash))) {
+                if (actualHash != null && !expectedHash.equals(Base64.getEncoder().encodeToString(actualHash))) {
                     throw new IOException(new S3Exception(S3ErrorCode.BAD_DIGEST));
                 }
                 currentLength = 0;
